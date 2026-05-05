@@ -10,86 +10,41 @@ export default function App() {
   const [takenList, setTakenList] = useState({});
   const [note, setNote] = useState("");
   const [mood, setMood] = useState("");
-
-  // Qon bosimi uchun state
   const [bloodPressure, setBloodPressure] = useState("");
 
-  // ===== SIZNING MA'LUMOTLARINGIZ (TOKEN VA CHAT ID) =====
-  const [botToken] = useState("8618813700:AAHVFeKGmatjVUx56WF6-M_gaGwqMMuqTyU");
-  const [chatId] = useState("6954373608");
+  // Xatolik to'g'rilandi: Massiv qavslari olib tashlandi
+  const botToken = import.meta.env.VITE_BOT_TOKEN;
+  const chatId = import.meta.env.VITE_CHAT_ID;
 
   const [doseList, setDoseList] = useState([]);
   const [loading, setLoading] = useState(false);
-  
-  // Xatoliklar uchun state
   const [errors, setErrors] = useState({});
 
-  // Qo'shimcha o'zgaruvchilar
   const APP_NAME = "SanoCardio";
-  const SUPPORT_PHONE = "102";
-  const ADMIN_SECRET = "sardor123"; // Parol o'zgartirildi
+  const SUPPORT_PHONE = "103";
+  const ADMIN_SECRET = "sardor123";
 
-  // ===== SAFE LOAD =====
   useEffect(() => {
     const users = JSON.parse(localStorage.getItem("users") || "[]");
     const doses = JSON.parse(localStorage.getItem("doses") || "[]");
     const currentId = localStorage.getItem("currentId");
-
-    // LocalStorage dan saqlangan ma'lumotlarni tiklash
-    const savedNote = localStorage.getItem("savedNote");
-    const savedMood = localStorage.getItem("savedMood");
-    const savedBp = localStorage.getItem("savedBp");
-    const savedTaken = JSON.parse(localStorage.getItem("savedTaken") || "{}");
-
-    if (savedNote) setNote(savedNote);
-    if (savedMood) setMood(savedMood);
-    if (savedBp) setBloodPressure(savedBp);
-    if (savedTaken) setTakenList(savedTaken);
-
     if (currentId) {
       const me = users.find(u => u.id === currentId);
-      if (me) {
-        setUser(me);
-        setLoggedIn(true);
-      }
+      if (me) { setUser(me); setLoggedIn(true); }
     }
     setDoseList(doses);
   }, []);
 
-  // Har bir o'zgarishda ma'lumotlarni saqlash
-  useEffect(() => {
-    localStorage.setItem("savedNote", note);
-  }, [note]);
-
-  useEffect(() => {
-    localStorage.setItem("savedMood", mood);
-  }, [mood]);
-
-  useEffect(() => {
-    localStorage.setItem("savedBp", bloodPressure);
-  }, [bloodPressure]);
-
-  useEffect(() => {
-    localStorage.setItem("savedTaken", JSON.stringify(takenList));
-  }, [takenList]);
-
   const generateId = () => "#" + Math.floor(1000 + Math.random() * 9000);
 
-  // ===== REGISTER =====
   const register = () => {
     let newErrors = {};
     if (!user.name) newErrors.name = "Ismni kiriting.";
     if (!user.age) newErrors.age = "Yoshni kiriting.";
-    
-    if (!user.phone || user.phone.length !== 13) {
-      newErrors.phone = "Telefon raqamni to'liq kiriting.";
-    }
+    if (!user.phone || user.phone.length !== 13) newErrors.phone = "Telefon raqamni to'liq kiriting.";
 
     setErrors(newErrors);
-
-    if (Object.keys(newErrors).length > 0) {
-      return;
-    }
+    if (Object.keys(newErrors).length > 0) return;
 
     const newUser = { ...user, id: generateId() };
     const users = JSON.parse(localStorage.getItem("users") || "[]");
@@ -100,230 +55,93 @@ export default function App() {
     setLoggedIn(true);
   };
 
-  // ===== ADMIN LOGIN =====
   const checkAdmin = () => {
-    if (adminPass === ADMIN_SECRET) {
-      setAdminMode(true);
-    } else {
-      alert("Noto‘g‘ri parol");
-    }
+    if (adminPass === ADMIN_SECRET) setAdminMode(true);
+    else alert("Noto‘g‘ri parol");
   };
 
-  // ===== ADD DOSE =====
-  const addDose = () => {
-    if (!adminId || !adminDose.time || !adminDose.text) return;
-    const newDose = {
-      uid: Date.now(),
-      id: adminId,
-      time: adminDose.time,
-      text: adminDose.text
-    };
-    const updated = [...doseList, newDose];
-    setDoseList(updated);
-    localStorage.setItem("doses", JSON.stringify(updated));
-    setAdminDose({ time: "", text: "" });
-    alert("Dori muvaffaqiyatli qo'shildi!");
-  };
-
-  // ===== TELEGRAM =====
   const sendToTelegram = async () => {
-    const takenText = Object.values(takenList).some(v => v) ? "✔" : "❌";
-    const text = `👤 ${user.name} (${user.id})\n📱 ${user.phone}\n💊 DORI: ${takenText}\n🩸 QON BOSIMI: ${bloodPressure || "Kiritilmagan"}\n😊 MOOD: ${mood}\n📝 NOTE: ${note}`;
+    const takenText = Object.values(takenList).some(v => v) ? "✅" : "❌";
+    const text = `👤 <b>Foydalanuvchi:</b> ${user.name} (${user.id})\n📱 <b>Tel:</b> ${user.phone}\n💊 <b>Dori:</b> ${takenText}\n🩸 <b>Bosim:</b> ${bloodPressure}\n😊 <b>Kayfiyat:</b> ${mood}\n📝 <b>Izoh:</b> ${note}`;
 
-    const res = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+    await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        chat_id: chatId,
-        text
-      })
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, text: text, parse_mode: "HTML" })
     });
-    if (!res.ok) throw new Error("Xatolik");
   };
 
   const save = async () => {
     let newErrors = {};
-
-    if (!bloodPressure) {
-      newErrors.bp = "Iltimos, qon bosimini kiriting.";
-    }
-
-    if (!mood) {
-      newErrors.mood = "Iltimos, kayfiyatingizni tanlang.";
-    }
+    if (!bloodPressure) newErrors.bp = "Iltimos, qon bosimini kiriting.";
+    if (!mood) newErrors.mood = "Iltimos, kayfiyatingizni tanlang.";
+    if (!note.trim()) newErrors.note = "Iltimos, qo'shimcha izoh yozing.";
 
     setErrors(newErrors);
-
-    if (Object.keys(newErrors).length > 0) {
-      return;
-    }
+    if (Object.keys(newErrors).length > 0) return;
 
     try {
       setLoading(true);
       await sendToTelegram();
       alert("Ma'lumotlar muvaffaqiyatli yuborildi! ✅");
-      
-      // Xatoliklarni tozalash
-      setErrors({});
-      localStorage.removeItem("savedNote");
-      localStorage.removeItem("savedMood");
-      localStorage.removeItem("savedBp");
-      localStorage.removeItem("savedTaken");
-      setNote("");
-      setMood("");
-      setBloodPressure("");
-      setTakenList({});
+      setNote(""); setBloodPressure(""); setMood(""); setTakenList({}); setErrors({});
     } catch (e) {
-      alert("Internet yoki server xatosi yuz berdi ❌");
+      alert("Xatolik yuz berdi ❌");
     } finally {
       setLoading(false);
     }
   };
 
-  // ===== ADMIN MODE PANEL =====
   if (adminMode) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-indigo-50 to-blue-100 flex justify-center p-4">
-        <div className="w-full max-w-xl bg-white/80 backdrop-blur-lg border border-white/40 rounded-3xl shadow-2xl p-6">
-          <div className="flex justify-between items-center mb-6 border-b border-gray-300/50 pb-4">
-            <h1 className="font-extrabold text-indigo-900 text-2xl">⚙️ Admin Panel</h1>
-            <button
-              onClick={() => setAdminMode(false)}
-              className="bg-gray-800 text-white px-4 py-2 rounded-xl font-bold hover:bg-gray-900 transition-all text-sm shadow-md"
-            >
-              Chiqish
-            </button>
+      <div className="min-h-screen bg-indigo-50 flex justify-center p-4">
+        <div className="w-full max-w-xl bg-white rounded-3xl shadow-xl p-6 border border-gray-100">
+          <div className="flex justify-between items-center mb-6">
+            <h1 className="font-bold text-indigo-900 text-xl">⚙️ Admin Panel</h1>
+            <button onClick={() => setAdminMode(false)} className="bg-gray-800 text-white px-4 py-2 rounded-xl text-sm hover:bg-black transition-colors">Chiqish</button>
           </div>
-
           <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1">User ID (#1234):</label>
-              <input
-                placeholder="Foydalanuvchi ID raqami"
-                className="p-3.5 w-full bg-white border border-gray-200 rounded-2xl outline-none focus:ring-2 focus:ring-indigo-500 shadow-sm"
-                onChange={(e) => setAdminId(e.target.value)}
-              />
-            </div>
-            
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1">Vaqt:</label>
-              <input
-                placeholder="Vaqt (08:00)"
-                className="p-3.5 w-full bg-white border border-gray-200 rounded-2xl outline-none focus:ring-2 focus:ring-indigo-500 shadow-sm"
-                value={adminDose.time}
-                onChange={(e) =>
-                  setAdminDose({ ...adminDose, time: e.target.value })
-                }
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1">Dori nomi:</label>
-              <input
-                placeholder="Dori nomi"
-                className="p-3.5 w-full bg-white border border-gray-200 rounded-2xl outline-none focus:ring-2 focus:ring-indigo-500 shadow-sm"
-                value={adminDose.text}
-                onChange={(e) =>
-                  setAdminDose({ ...adminDose, text: e.target.value })
-                }
-              />
-            </div>
-
-            <button
-              onClick={addDose}
-              className="w-full mt-4 bg-emerald-600 text-white p-4 rounded-2xl font-bold hover:bg-emerald-700 transition-all shadow-lg"
-            >
-              Qo‘shish
-            </button>
+            <input placeholder="Foydalanuvchi ID (#1234)" className="p-3.5 w-full border border-gray-200 rounded-2xl outline-none focus:border-indigo-500 transition-all" onChange={(e) => setAdminId(e.target.value)} />
+            <input placeholder="Vaqt (08:00)" className="p-3.5 w-full border border-gray-200 rounded-2xl outline-none focus:border-indigo-500 transition-all" value={adminDose.time} onChange={(e) => setAdminDose({ ...adminDose, time: e.target.value })} />
+            <input placeholder="Dori nomi" className="p-3.5 w-full border border-gray-200 rounded-2xl outline-none focus:border-indigo-500 transition-all" value={adminDose.text} onChange={(e) => setAdminDose({ ...adminDose, text: e.target.value })} />
+            <button onClick={() => {
+               if(!adminId || !adminDose.time || !adminDose.text) return alert("Hamma maydonni to'ldiring");
+               const newDose = { uid: Date.now(), id: adminId, time: adminDose.time, text: adminDose.text };
+               const updated = [...doseList, newDose];
+               setDoseList(updated);
+               localStorage.setItem("doses", JSON.stringify(updated));
+               setAdminDose({ time: "", text: "" });
+               alert("Qo'shildi!");
+            }} className="w-full bg-emerald-600 text-white p-4 rounded-2xl font-bold shadow-lg hover:bg-emerald-700 transition-all">Qo‘shish</button>
           </div>
         </div>
       </div>
     );
   }
 
-  // ===== LOGIN PAGE =====
   if (!loggedIn) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-indigo-50 to-blue-100 p-4">
-        <div className="bg-white/80 backdrop-blur-lg p-6 rounded-3xl shadow-2xl w-full max-w-md space-y-4 border border-white/30">
-          <h1 className="font-extrabold text-2xl text-indigo-900 text-center mb-2">👤 {APP_NAME}</h1>
-          <p className="text-sm text-center text-gray-500 mb-6">Tizimga kirish uchun ma'lumotlarni to'ldiring.</p>
-          
-          <div>
-            <input
-              placeholder="Ism"
-              className="p-3.5 text-base w-full bg-white border border-gray-200 rounded-2xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all shadow-sm"
-              value={user.name}
-              onChange={(e) => {
-                const val = e.target.value;
-                if (/^[a-zA-Z\s]*$/.test(val)) {
-                  setUser({ ...user, name: val });
-                }
-              }}
-            />
-            {errors.name && <p className="text-red-500 text-xs mt-1 ml-2">{errors.name}</p>}
+      <div className="min-h-screen flex items-center justify-center bg-indigo-50 p-4">
+        <div className="bg-white p-8 rounded-3xl shadow-2xl w-full max-w-md space-y-5 border border-gray-100">
+          <h1 className="font-black text-3xl text-indigo-900 text-center tracking-tight">{APP_NAME}</h1>
+          <div className="space-y-4">
+            <input placeholder="Ism familiya" className="p-4 w-full border border-gray-200 rounded-2xl outline-none focus:border-indigo-500 transition-all" value={user.name} onChange={(e) => setUser({ ...user, name: e.target.value })} />
+            {errors.name && <p className="text-red-500 text-xs ml-2">{errors.name}</p>}
+            <input placeholder="Yosh" type="number" className="p-4 w-full border border-gray-200 rounded-2xl outline-none focus:border-indigo-500 transition-all" value={user.age} onChange={(e) => setUser({ ...user, age: e.target.value })} />
+            {errors.age && <p className="text-red-500 text-xs ml-2">{errors.age}</p>}
+            <input placeholder="Telefon (+998...)" type="tel" className="p-4 w-full border border-gray-200 rounded-2xl outline-none focus:border-indigo-500 transition-all" value={user.phone} onChange={(e) => {
+              const val = e.target.value;
+              if (val.startsWith("+998")) {
+                const nums = val.slice(4);
+                if (/^\d{0,9}$/.test(nums)) setUser({ ...user, phone: "+998" + nums });
+              } else if (val === "") setUser({ ...user, phone: "+998" });
+            }} />
+            {errors.phone && <p className="text-red-500 text-xs ml-2">{errors.phone}</p>}
           </div>
-
-          <div>
-            <input
-              placeholder="Yosh"
-              type="number"
-              className="p-3.5 text-base w-full bg-white border border-gray-200 rounded-2xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all shadow-sm"
-              value={user.age}
-              onChange={(e) => {
-                const val = e.target.value;
-                if (/^\d*$/.test(val)) {
-                  setUser({ ...user, age: val });
-                }
-              }}
-            />
-            {errors.age && <p className="text-red-500 text-xs mt-1 ml-2">{errors.age}</p>}
-          </div>
-
-          <div>
-            <input
-              placeholder="Telefon raqam"
-              type="tel"
-              className="p-3.5 text-base w-full bg-white border border-gray-200 rounded-2xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all shadow-sm"
-              value={user.phone}
-              onChange={(e) => {
-                const val = e.target.value;
-                if (val.startsWith("+998")) {
-                  const numbers = val.slice(4);
-                  if (/^\d{0,9}$/.test(numbers)) {
-                    setUser({ ...user, phone: "+998" + numbers });
-                  }
-                } else if (val === "") {
-                  setUser({ ...user, phone: "+998" });
-                }
-              }}
-            />
-            {errors.phone && <p className="text-red-500 text-xs mt-1 ml-2">{errors.phone}</p>}
-          </div>
-
-          <button
-            onClick={register}
-            className="w-full bg-indigo-600 text-white p-3.5 rounded-2xl font-bold shadow-lg hover:bg-indigo-700 active:scale-95 transition-all"
-          >
-            Ro‘yxatdan o‘tish
-          </button>
-
-          {/* ADMIN LOGIN */}
-          <div className="pt-4 border-t border-gray-200/50 mt-6">
-            <input
-              placeholder="Admin parol"
-              type="password"
-              className="p-3.5 w-full bg-white border border-gray-200 rounded-2xl focus:ring-2 focus:ring-gray-600 focus:border-gray-600 outline-none transition-all shadow-sm mb-2"
-              onChange={(e) => setAdminPass(e.target.value)}
-            />
-            <button
-              onClick={checkAdmin}
-              className="w-full bg-gray-800 text-white p-3.5 rounded-2xl font-medium hover:bg-gray-900 active:scale-95 transition-all"
-            >
-              Admin kirish
-            </button>
+          <button onClick={register} className="w-full bg-indigo-600 text-white p-4 rounded-2xl font-bold shadow-lg hover:bg-indigo-700 transition-all">Ro‘yxatdan o‘tish</button>
+          <div className="pt-6 border-t border-gray-100 mt-4">
+            <input placeholder="Admin parol" type="password" className="p-3 w-full border border-gray-200 rounded-xl mb-3 outline-none focus:border-indigo-500 transition-all" onChange={(e) => setAdminPass(e.target.value)} />
+            <button onClick={checkAdmin} className="w-full bg-gray-100 text-gray-600 p-3 rounded-xl font-semibold hover:bg-gray-200 transition-all">Admin bo'limi</button>
           </div>
         </div>
       </div>
@@ -331,142 +149,73 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-indigo-50 to-blue-100 flex justify-center p-4">
-      <div className="w-full max-w-xl bg-white/80 backdrop-blur-lg border border-white/40 rounded-3xl shadow-2xl p-6">
-        
-        {/* User Card */}
-        <div className="p-4 bg-indigo-900 text-white rounded-2xl shadow-lg flex flex-col gap-1">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="text-xl">👤</span>
-              <span className="font-bold text-lg">{user.name}</span>
-            </div>
-            <button 
-              onClick={() => {
-                localStorage.removeItem("currentId");
-                setLoggedIn(false);
-                setUser({ name: "", age: "", phone: "+998", id: "" });
-              }} 
-              className="text-xs bg-red-700 hover:bg-red-800 px-2.5 py-1 rounded-md font-medium"
-            >
-              Chiqish
-            </button>
+    <div className="min-h-screen bg-indigo-50 flex justify-center p-4">
+      <div className="w-full max-w-xl bg-white rounded-3xl shadow-xl p-6 border border-gray-50">
+        <div className="p-5 bg-indigo-900 text-white rounded-2xl mb-8 shadow-inner flex justify-between items-center">
+          <div>
+            <p className="font-bold text-lg">{user.name}</p>
+            <p className="text-xs opacity-60">ID: {user.id} | {user.phone}</p>
           </div>
-          <div className="text-xs text-indigo-300">ID: {user.id}</div>
-          <div className="flex items-center gap-2 mt-1">
-            <span>📱</span>
-            <span className="text-sm">{user.phone}</span>
-          </div>
+          <button onClick={() => { localStorage.removeItem("currentId"); setLoggedIn(false); }} className="text-xs bg-white/10 hover:bg-white/20 px-3 py-2 rounded-xl transition-all border border-white/20">Chiqish</button>
         </div>
-        
-        <h1 className="text-2xl font-extrabold text-indigo-900 mt-6 mb-3">🧠 {APP_NAME}</h1>
 
-        {/* DOSE LIST */}
-        <div className="mt-2 max-h-60 overflow-y-auto space-y-3 pr-1">
-          {doseList
-            .filter(d => d.id === user.id)
-            .map((d) => (
-              <div key={d.uid} className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl shadow-sm flex flex-col gap-2">
-                <div className="flex justify-between items-center text-sm text-gray-600">
-                  <span className="font-semibold text-emerald-800 flex items-center gap-1">
-                    ⏰ {d.time}
-                  </span>
-                </div>
-                <div className="text-gray-800 font-medium">💊 {d.text}</div>
-                <button
-                  onClick={() =>
-                    setTakenList(prev => ({ ...prev, [d.uid]: !prev[d.uid] }))
-                  }
-                  className={`w-full p-2.5 rounded-xl font-bold transition-all active:scale-98 ${
-                    takenList[d.uid] 
-                      ? "bg-emerald-600 text-white shadow-md" 
-                      : "bg-gray-200/70 text-gray-700 hover:bg-gray-300/70"
-                  }`}
-                >
-                  {takenList[d.uid] ? "✔ Qabul qilindi" : "💊 Qabul qilish"}
-                </button>
+        <div className="space-y-4 mb-8">
+          <h2 className="font-bold text-gray-800 ml-1">Dori qabul qilish:</h2>
+          {doseList.filter(d => d.id === user.id).length === 0 && <p className="text-sm text-gray-400 text-center py-4 italic">Hozircha dorilar belgilanmagan</p>}
+          {doseList.filter(d => d.id === user.id).map((d) => (
+            <div key={d.uid} className="p-4 bg-gray-50 border border-gray-100 rounded-2xl flex justify-between items-center hover:bg-white transition-all hover:shadow-md">
+              <div>
+                <p className="text-xs text-indigo-500 font-bold">{d.time}</p>
+                <p className="font-bold text-gray-800">{d.text}</p>
               </div>
-            ))}
+              <button onClick={() => setTakenList(prev => ({ ...prev, [d.uid]: !prev[d.uid] }))} className={`px-5 py-2.5 rounded-xl text-sm font-bold shadow-sm transition-all ${takenList[d.uid] ? "bg-emerald-600 text-white scale-95" : "bg-white text-gray-500 border border-gray-200 hover:border-emerald-500"}`}>
+                {takenList[d.uid] ? "✓ Qabul qilindi" : "Ichish"}
+              </button>
+            </div>
+          ))}
         </div>
 
-        {/* MOOD */}
-        <div className="mt-6">
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
-            Bugungi kayfiyatingiz qanday?
-          </label>
-          <div className="flex justify-between gap-3 text-4xl">
-            <button
-              onClick={() => setMood("😊")}
-              className={`p-3 w-1/3 rounded-2xl border transition-all ${
-                mood === "😊"
-                  ? "bg-green-50 border-green-500 shadow-md scale-105"
-                  : "bg-white border-gray-200/70 opacity-60 hover:opacity-100"
-              }`}
-            >
-              😊
-            </button>
-            <button
-              onClick={() => setMood("😐")}
-              className={`p-3 w-1/3 rounded-2xl border transition-all ${
-                mood === "😐"
-                  ? "bg-yellow-50 border-yellow-500 shadow-md scale-105"
-                  : "bg-white border-gray-200/70 opacity-60 hover:opacity-100"
-              }`}
-            >
-              😐
-            </button>
-            <button
-              onClick={() => setMood("😞")}
-              className={`p-3 w-1/3 rounded-2xl border transition-all ${
-                mood === "😞"
-                  ? "bg-red-50 border-red-500 shadow-md scale-105"
-                  : "bg-white border-gray-200/70 opacity-60 hover:opacity-100"
-              }`}
-            >
-              😞
-            </button>
+        <div className="space-y-6">
+          <div>
+            <label className="text-sm font-bold text-gray-700 block mb-3 ml-1">Bugun o'zingizni qanday his qilyapsiz?</label>
+            <div className="flex gap-3">
+              {[
+                { e: "😊", c: "border-emerald-500 bg-emerald-50 text-emerald-700" },
+                { e: "😐", c: "border-amber-400 bg-amber-50 text-amber-700" },
+                { e: "😞", c: "border-red-500 bg-red-50 text-red-700" }
+              ].map(m => (
+                <button 
+                  key={m.e} 
+                  onClick={() => setMood(m.e)} 
+                  className={`flex-1 p-4 text-3xl border-2 rounded-2xl transition-all duration-300 transform hover:scale-105 ${mood === m.e ? m.c : "border-gray-100 bg-gray-50 opacity-50 hover:opacity-100"}`}
+                >
+                  {m.e}
+                </button>
+              ))}
+            </div>
+            {errors.mood && <p className="text-red-500 text-xs mt-2 ml-1">{errors.mood}</p>}
           </div>
-          {errors.mood && <p className="text-red-500 text-sm mt-1 ml-1">{errors.mood}</p>}
-        </div>
 
-        {/* QON BOSIMI */}
-        <div className="mt-6">
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
-            Qon bosimini kiriting
-          </label>
-          <input
-            type="text"
-            placeholder="120/80"
-            value={bloodPressure}
-            onChange={(e) => setBloodPressure(e.target.value)}
-            className="p-3.5 w-full bg-white border border-gray-200 rounded-2xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all shadow-sm"
-          />
-          {errors.bp && <p className="text-red-500 text-sm mt-1 ml-1">{errors.bp}</p>}
-        </div>
+          <div>
+            <label className="text-sm font-bold text-gray-700 block mb-2 ml-1">Qon bosimi</label>
+            <input placeholder="Masalan: 120/80" value={bloodPressure} onChange={(e) => setBloodPressure(e.target.value)} className="p-4 w-full border border-gray-200 rounded-2xl outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-50 transition-all" />
+            {errors.bp && <p className="text-red-500 text-xs mt-1 ml-1">{errors.bp}</p>}
+          </div>
 
-        <textarea
-          placeholder="Qo'shimcha izoh yozish..."
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          className="w-full mt-4 p-3.5 text-base bg-white border border-gray-200 rounded-2xl h-24 focus:ring-2 focus:ring-indigo-500 outline-none transition-all shadow-sm resize-none"
-        />
+          <div>
+            <label className="text-sm font-bold text-gray-700 block mb-2 ml-1">Qo'shimcha izoh (shart)</label>
+            <textarea placeholder="Ahvolingiz haqida yozing..." value={note} onChange={(e) => setNote(e.target.value)} className="p-4 w-full border border-gray-200 rounded-2xl h-32 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-50 transition-all resize-none" />
+            {errors.note && <p className="text-red-500 text-xs mt-1 ml-1">{errors.note}</p>}
+          </div>
 
-        <div className="flex flex-col gap-3 mt-6">
-          <button
-            onClick={save}
-            disabled={loading}
-            className="w-full bg-indigo-900 text-white p-4 rounded-2xl font-bold shadow-xl hover:bg-indigo-950 active:scale-98 transition-all"
-          >
-            {loading ? "Yuborilmoqda..." : "Yuborish"}
-          </button>
-
-          {/* Shifokor bilan aloqa tugmasi */}
-          <a
-            href={`tel:${SUPPORT_PHONE}`}
-            className="w-full bg-red-600 text-white p-4 rounded-2xl font-bold text-center flex justify-center items-center gap-2 shadow-lg hover:bg-red-700 active:scale-98 transition-all"
-          >
-            📞 Shifokor bilan aloqa ({SUPPORT_PHONE})
-          </a>
+          <div className="flex flex-col gap-4 pt-2">
+            <button onClick={save} disabled={loading} className="w-full bg-indigo-900 text-white p-5 rounded-2xl font-bold text-lg shadow-xl hover:bg-black hover:-translate-y-1 transition-all active:translate-y-0 disabled:bg-gray-400">
+              {loading ? "Yuborilmoqda..." : "Ma'lumotlarni yuborish"}
+            </button>
+            <a href={`tel:${SUPPORT_PHONE}`} className="w-full bg-red-600 text-white p-4 rounded-2xl font-bold text-center block shadow-lg hover:bg-red-700 transition-all">
+              📞 Shifokor bilan bog'lanish ({SUPPORT_PHONE})
+            </a>
+          </div>
         </div>
       </div>
     </div>
